@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { signIn } from 'next-auth/react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 
 export default function SignInPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -54,6 +55,11 @@ export default function SignInPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            {searchParams.get('registered') === 'true' && !error && (
+              <div className="bg-emerald-500/10 text-emerald-500 p-3 rounded-md text-sm border border-emerald-500/30">
+                Your account was created. You can sign in now.
+              </div>
+            )}
             {error && (
               <div className="bg-destructive/10 text-destructive p-3 rounded-md text-sm border border-destructive/20">
                 {error}

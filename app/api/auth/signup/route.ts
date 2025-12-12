@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
-import bcrypt from 'bcryptjs'
-import { prisma } from '@/lib/prisma'
+import { addMockUser, findMockUserByEmail } from '@/lib/mock-users'
 
 export async function POST(request: Request) {
   try {
@@ -14,10 +13,8 @@ export async function POST(request: Request) {
       )
     }
 
-    // Check if user already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email }
-    })
+    // Check if user already exists (mock store)
+    const existingUser = findMockUserByEmail(email)
 
     if (existingUser) {
       return NextResponse.json(
@@ -26,30 +23,30 @@ export async function POST(request: Request) {
       )
     }
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 12)
+    const id =
+      (typeof crypto !== 'undefined' && 'randomUUID' in crypto && crypto.randomUUID()) ||
+      Math.random().toString(36).slice(2)
 
-    // Create user
-    const user = await prisma.user.create({
-      data: {
-        email,
-        password: hashedPassword,
-        name: name || null,
-      }
+    addMockUser({
+      id,
+      email,
+      name: name || email.split('@')[0],
+      // For mock purposes only we store plain text password in passwordHash
+      passwordHash: password,
     })
 
     return NextResponse.json(
-      { 
+      {
         user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-        }
+          id,
+          email,
+          name: name || email.split('@')[0],
+        },
       },
       { status: 201 }
     )
   } catch (error) {
-    console.error('Signup error:', error)
+    console.error('Signup error (mock):', error)
     return NextResponse.json(
       { error: 'Something went wrong' },
       { status: 500 }

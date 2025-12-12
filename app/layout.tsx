@@ -4,6 +4,7 @@ import './globals.css'
 import { Navbar } from '@/components/navbar'
 import { CategoriesNavbar } from '@/components/categories-navbar'
 import { ThemeProvider } from '@/components/theme-provider'
+import { AuthSessionProvider } from '@/components/session-provider'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -20,18 +21,20 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={inter.className}>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
-          <Navbar />
-          <CategoriesNavbar />
-          <main className="min-h-screen">
-            {children}
-          </main>
-        </ThemeProvider>
+        <AuthSessionProvider>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            <Navbar />
+            <CategoriesNavbar />
+            <main className="min-h-screen">
+              {children}
+            </main>
+          </ThemeProvider>
+        </AuthSessionProvider>
       </body>
     </html>
   )

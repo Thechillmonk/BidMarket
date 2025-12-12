@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { Card, CardContent, CardFooter } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Heart } from 'lucide-react'
@@ -7,91 +8,75 @@ import { formatPrice } from '@/lib/utils'
 import Link from 'next/link'
 import Image from 'next/image'
 import { AuctionTimer } from '@/components/auction-timer'
+import { mockListings } from '@/lib/mock-listings'
+import { useWatchlist } from '@/hooks/use-watchlist'
+import { useListingOverrides } from '@/hooks/use-listing-overrides'
 
-// Mock data - will be replaced with real data from API
-const mockListings = [
-  {
-    id: '1',
-    title: 'iPhone 14 Pro Max - 256GB',
-    currentPrice: 85000,
-    images: ['https://images.unsplash.com/photo-1678652197831-2d180705cd2c?w=800&q=80'],
-    auctionEndTime: new Date(Date.now() + 2 * 60 * 60 * 1000), // 2 hours from now
-    location: 'Mumbai, Maharashtra',
-    bidCount: 12,
-  },
-  {
-    id: '2',
-    title: 'Sony PlayStation 5 Console',
-    currentPrice: 45000,
-    images: ['https://images.unsplash.com/photo-1606813907291-d86efa9b94db?w=800&q=80'],
-    auctionEndTime: new Date(Date.now() + 5 * 60 * 60 * 1000), // 5 hours
-    location: 'Delhi, NCR',
-    bidCount: 8,
-  },
-  {
-    id: '3',
-    title: 'MacBook Air M2 2023',
-    currentPrice: 95000,
-    images: ['https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=800&q=80'],
-    auctionEndTime: new Date(Date.now() + 24 * 60 * 60 * 1000), // 1 day
-    location: 'Bangalore, Karnataka',
-    bidCount: 15,
-  },
-  {
-    id: '4',
-    title: 'Canon EOS R6 Camera Body',
-    currentPrice: 180000,
-    images: ['https://images.unsplash.com/photo-1502920917128-1aa500764cbd?w=800&q=80'],
-    auctionEndTime: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000), // 3 days
-    location: 'Pune, Maharashtra',
-    bidCount: 5,
-  },
-  {
-    id: '5',
-    title: 'Samsung 65" 4K Smart TV',
-    currentPrice: 75000,
-    images: ['https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?w=800&q=80'],
-    auctionEndTime: new Date(Date.now() + 18 * 60 * 60 * 1000), // 18 hours
-    location: 'Hyderabad, Telangana',
-    bidCount: 9,
-  },
-  {
-    id: '6',
-    title: 'Sony WH-1000XM5 Headphones',
-    currentPrice: 28000,
-    images: ['https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=800&q=80'],
-    auctionEndTime: new Date(Date.now() + 6 * 60 * 60 * 1000), // 6 hours
-    location: 'Chennai, Tamil Nadu',
-    bidCount: 14,
-  },
-  {
-    id: '7',
-    title: 'Apple Watch Series 9',
-    currentPrice: 42000,
-    images: ['https://images.unsplash.com/photo-1434493789847-2f02dc6ca35d?w=800&q=80'],
-    auctionEndTime: new Date(Date.now() + 10 * 60 * 60 * 1000), // 10 hours
-    location: 'Kolkata, West Bengal',
-    bidCount: 18,
-  },
-  {
-    id: '8',
-    title: 'DJI Mavic Air 2 Drone',
-    currentPrice: 65000,
-    images: ['https://images.unsplash.com/photo-1473968512647-3e447244af8f?w=800&q=80'],
-    auctionEndTime: new Date(Date.now() + 36 * 60 * 60 * 1000), // 36 hours
-    location: 'Ahmedabad, Gujarat',
-    bidCount: 6,
-  },
-]
+interface ListingGridProps {
+  searchQuery?: string
+  category?: string
+  sortBy?: 'endingSoon' | 'priceLow' | 'priceHigh' | 'mostBids'
+  onlyWatchlisted?: boolean
+}
 
-export function ListingGrid() {
+export function ListingGrid({ searchQuery = '', category, sortBy = 'endingSoon', onlyWatchlisted = false }: ListingGridProps) {
+  const { ids: watchlistIds, isWatched, toggle } = useWatchlist()
+  const { getOverride } = useListingOverrides()
+  const [visibleCount, setVisibleCount] = useState(8)
+  const normalizedSearch = searchQuery.trim().toLowerCase()
+
+  const sourceListings = onlyWatchlisted
+    ? mockListings.filter((listing) => watchlistIds.includes(listing.id))
+    : mockListings
+
+  const filteredListings = sourceListings.filter((listing) => {
+    const matchesSearch =
+      !normalizedSearch ||
+      listing.title.toLowerCase().includes(normalizedSearch) ||
+      listing.location.toLowerCase().includes(normalizedSearch)
+
+    const matchesCategory = !category || category === 'All' || listing.category === category
+
+    return matchesSearch && matchesCategory
+  })
+
+  const withOverrides = filteredListings.map((listing) => {
+    const override = getOverride(listing.id)
+    if (!override) return listing
+    return {
+      ...listing,
+      ...(override.title ? { title: override.title } : {}),
+      ...(typeof override.currentPrice === 'number' ? { currentPrice: override.currentPrice } : {}),
+    }
+  })
+
+  const sortedListings = [...withOverrides].sort((a, b) => {
+    if (sortBy === 'priceLow') {
+      return a.currentPrice - b.currentPrice
+    }
+    if (sortBy === 'priceHigh') {
+      return b.currentPrice - a.currentPrice
+    }
+    if (sortBy === 'mostBids') {
+      return b.bidCount - a.bidCount
+    }
+
+    // endingSoon (default)
+    const aEnd = new Date(a.auctionEndTime).getTime()
+    const bEnd = new Date(b.auctionEndTime).getTime()
+    return aEnd - bEnd
+  })
+
+  const visibleListings = sortedListings.slice(0, visibleCount)
+  const canLoadMore = visibleListings.length < sortedListings.length
+
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-      {mockListings.map((listing) => (
-        <Card key={listing.id} className="overflow-hidden hover:shadow-lg transition-shadow">
-          <Link href={`/listings/${listing.id}`}>
-            <div className="relative">
-              <div className="relative w-full h-48 bg-muted">
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        {visibleListings.map((listing) => (
+          <Card key={listing.id} className="flex h-full flex-col overflow-hidden hover:shadow-lg transition-shadow">
+            <Link href={`/listings/${listing.id}`} className="relative block w-full">
+              <div className="relative w-full aspect-video bg-muted overflow-hidden">
                 <Image
                   src={listing.images[0]}
                   alt={listing.title}
@@ -99,21 +84,25 @@ export function ListingGrid() {
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                   className="object-cover"
                 />
+                <button
+                  className="absolute top-2 right-2 bg-background rounded-full p-2 hover:bg-muted shadow-md"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    toggle(listing.id)
+                  }}
+                  aria-label={isWatched(listing.id) ? 'Remove from watchlist' : 'Add to watchlist'}
+                >
+                  <Heart
+                    className={`w-4 h-4 transition-colors ${
+                      isWatched(listing.id) ? 'text-red-500 fill-red-500' : 'text-foreground'
+                    }`}
+                  />
+                </button>
+                <AuctionTimer endTime={new Date(listing.auctionEndTime)} />
               </div>
-              <button
-                className="absolute top-2 right-2 bg-background rounded-full p-2 hover:bg-muted shadow-md"
-                onClick={(e) => {
-                  e.preventDefault()
-                  // Add to watchlist
-                }}
-              >
-                <Heart className="w-4 h-4 text-foreground" />
-              </button>
-              <AuctionTimer endTime={listing.auctionEndTime} />
-            </div>
-          </Link>
-          
-          <CardContent className="p-4">
+            </Link>
+
+          <CardContent className="p-4 flex-1 flex flex-col">
             <Link href={`/listings/${listing.id}`}>
               <h3 className="font-semibold text-lg mb-2 line-clamp-2 text-foreground hover:text-primary">
                 {listing.title}
@@ -132,13 +121,21 @@ export function ListingGrid() {
             </div>
           </CardContent>
           
-          <CardFooter className="p-4 pt-0">
+          <CardFooter className="p-4 pt-0 mt-auto">
             <Link href={`/listings/${listing.id}`} className="w-full">
               <Button className="w-full">Place Bid</Button>
             </Link>
           </CardFooter>
         </Card>
-      ))}
+        ))}
+      </div>
+      {canLoadMore && (
+        <div className="flex justify-center pt-2">
+          <Button variant="outline" onClick={() => setVisibleCount((prev) => prev + 8)}>
+            Load more
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
